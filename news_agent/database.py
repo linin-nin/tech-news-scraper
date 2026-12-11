@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Iterator
 
 from sqlalchemy import (
-    JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, event, select,
+    JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, event, func, or_, select,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.types import TypeDecorator
@@ -245,6 +245,64 @@ class Database:
                 if summaries and rec.id in summaries:
                     rec.summary_json = json.dumps(summaries[rec.id], ensure_ascii=False)
 
+    def set_status(self, article_ids: list[int], status: str, run_id: int | None = None) -> None:
+        with self.session() as s:
+            for rec in s.scalars(select(ArticleRecord).where(ArticleRecord.id.in_(article_ids))):
+                if rec.status == "delivered":
+                    continue  # never downgrade
+                rec.status = status
+                if run_id is not None:
+                    rec.run_id = run_id
+
+    def get_articles(self, article_ids: list[int]) -> list[ArticleRecord]:
+        with self.session() as s:
+            return list(s.scalars(select(ArticleRecord).where(ArticleRecord.id.in_(article_ids))))
+
+    def candidates_of_run(self, run_id: int) -> list[ArticleRecord]:
+        with self.session() as s:
+            return list(
+                s.scalars(
+                    select(ArticleRecord)
+                    .where(ArticleRecord.run_id == run_id, ArticleRecord.status.in_(("candidate", "delivered")))
+                    .order_by(ArticleRecord.heuristic_score.desc())
+                )
+            )
+
+    def latest_run(self, trigger: str, statuses: tuple[str, ...] | None = None) -> RunRecord | None:
+        with self.session() as s:
+            q = select(RunRecord).where(RunRecord.trigger == trigger)
+            if statuses:
+                q = q.where(RunRecord.status.in_(statuses))
+            return s.scalar(q.order_by(RunRecord.id.desc()).limit(1))
+
+    def retire_candidates_of_finished_runs(self) -> int:
+        """Candidates offered in a batch whose briefing was delivered, but not picked, become processed."""
+        with self.session() as s:
+            done = select(RunRecord.id).where(RunRecord.status == "delivered")
+            n = 0
+            for rec in s.scalars(
+                select(ArticleRecord).where(ArticleRecord.status == "candidate", ArticleRecord.run_id.in_(done))
+            ):
+                rec.status = "processed"
+                n += 1
+            return n
+
+    def latest_delivered(self, limit: int = 15) -> list[ArticleRecord]:
+        """Stories from the most recent delivery day."""
+        with self.session() as s:
+            last = s.scalar(select(func.max(ArticleRecord.delivered_at)))
+            if last is None:
+                return []
+            since = last - timedelta(hours=12)
+            return list(
+                s.scalars(
+                    select(ArticleRecord)
+                    .where(ArticleRecord.status == "delivered", ArticleRecord.delivered_at >= since)
+                    .order_by(ArticleRecord.priority_score.desc())
+                    .limit(limit)
+                )
+            )
+
     def recently_delivered_titles(self, days: int) -> list[str]:
         since = utcnow() - timedelta(days=days)
         with self.session() as s:
@@ -256,13 +314,16 @@ class Database:
                 )
             )
 
-    def search_articles(self, query: str, limit: int = 20) -> list[ArticleRecord]:
+    def search_articles(self, query: str, limit: int = 20, days: int = 3650) -> list[ArticleRecord]:
         """Simple title search - groundwork for `/search` bot commands and a dashboard."""
         with self.session() as s:
             return list(
                 s.scalars(
                     select(ArticleRecord)
-                    .where(ArticleRecord.title.ilike(f"%{query}%"))
+                    .where(
+                        or_(ArticleRecord.title.ilike(f"%{query}%"), ArticleRecord.description.ilike(f"%{query}%")),
+                        ArticleRecord.first_seen_at >= utcnow() - timedelta(days=days),
+                    )
                     .order_by(ArticleRecord.first_seen_at.desc())
                     .limit(limit)
                 )

@@ -3,6 +3,7 @@ APScheduler>=3.11,<4
 beautifulsoup4>=4.12
 feedparser>=6.0.11
 httpx>=0.28
+mcp>=2.3,<3
 lxml>=5.0
 python-dotenv>=1.0
 PyYAML>=6.0

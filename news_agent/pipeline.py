@@ -221,7 +221,14 @@ class NewsAgent:
         logger.info("Run %d finished: %s %s", run_id, outcome.status, stats)
         return outcome
 
-    def _pipeline(self, run_id: int, now: datetime, date: str, stats: dict, dry_run: bool) -> RunOutcome:
+    def gather(
+        self, now: datetime, stats: dict, *, record_sources: bool = True, eligible_statuses: tuple[str, ...] = ("new",)
+    ) -> tuple[list[Article], list[Article], list[Article], list[str]]:
+        """Collect, drop already-processed items, filter and de-duplicate.
+
+        Returns (deduplicated candidates, fresh articles to persist, baseline articles, recent delivered titles).
+        Shared by the standalone pipeline and the Hermes Agent bridge.
+        """
         s = self.settings
         known_sources = self.db.known_sources()
 
@@ -230,7 +237,7 @@ class NewsAgent:
         articles: list[Article] = []
         baseline: list[Article] = []
         for r in results:
-            if not dry_run:
+            if record_sources:
                 self.db.record_source_result(r.source.name, r.ok, len(r.articles), r.error)
             for art in r.articles:
                 art.url_key = canonical_url(art.url)
@@ -253,7 +260,7 @@ class NewsAgent:
         # Same-URL items from different sources are kept here and merged by the deduplicator,
         # so e.g. Hacker News points attach to the official announcement.
         existing = self.db.existing_status(list({a.url_key for a in articles}))
-        fresh = [a for a in articles if existing.get(a.url_key, "new") == "new"]
+        fresh = [a for a in articles if existing.get(a.url_key, "new") in eligible_statuses]
         stats["new"] = len(fresh)
 
         # 3. Filter -----------------------------------------------------------------
@@ -266,6 +273,12 @@ class NewsAgent:
         recent_titles = self.db.recently_delivered_titles(s.recent_delivered_days)
         deduped, repeats = drop_previously_delivered(deduped, recent_titles)
         stats.update(after_dedupe=len(deduped), repeats_dropped=len(repeats))
+
+        return deduped, fresh, baseline, recent_titles
+
+    def _pipeline(self, run_id: int, now: datetime, date: str, stats: dict, dry_run: bool) -> RunOutcome:
+        s = self.settings
+        deduped, fresh, baseline, recent_titles = self.gather(now, stats, record_sources=not dry_run)
 
         # 5. Rank & select -----------------------------------------------------------
         selected, rank_info = rank_and_select(

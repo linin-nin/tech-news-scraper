@@ -1,6 +1,6 @@
 # AI Tech News Research Agent
 
-An autonomous agent that every morning (08:00 Phnom Penh time) collects AI and technology news from about 20 sources, filters, de-duplicates and ranks it, writes LLM summaries, and sends a concise briefing (5–10 stories) to Telegram.
+An agent that every morning (08:00 Phnom Penh time) collects AI and technology news from about 20 sources, filters, de-duplicates and ranks it, writes LLM summaries, and sends a concise briefing (5–10 stories) to Telegram. It runs either inside [Hermes Agent](#running-inside-hermes-agent-recommended), which provides the model, scheduler and Telegram gateway, or on its own ([standalone mode](#standalone-mode)).
 
 ```
 sources ──► collect ──► filter ──► deduplicate ──► rank (heuristic → LLM) ──► fetch article text ──► summarize (LLM) ──► Telegram
@@ -34,6 +34,88 @@ sources ──► collect ──► filter ──► deduplicate ──► rank 
   - Delivery progress is stored per message part, so a retry resumes where it stopped and never re-sends earlier parts.
   - Today's briefing is never sent twice, and a file lock stops two runs from overlapping.
   - Logs rotate automatically.
+
+## Running inside Hermes Agent (recommended)
+
+The agent can run inside [Hermes Agent](https://github.com/NousResearch/hermes-agent) by Nous Research. In this mode, Hermes does the reasoning, scheduling and delivery, and this project is its news data layer:
+
+```
+Hermes gateway cron (08:00 Asia/Phnom_Penh)
+  └─ pre-run script ─► python main.py hermes-collect      collect → filter → dedupe → pre-rank → SQLite
+       │                 prints the candidate list (ids, sources, metrics, short snippets)
+       ▼
+  Hermes agent run + skill "ai-tech-news-briefing"        your Hermes model picks 5–10 stories,
+       │   ├─ mcp_technews_get_article(id)                 reads the full articles,
+       │   └─ mcp_technews_record_briefing(ids, batch)     writes the briefing and records it
+       ▼
+  Hermes Telegram gateway ─► your chat
+```
+
+| | Hermes mode | Standalone mode |
+|---|---|---|
+| Who schedules | Hermes cron (gateway) | `schedule` daemon or systemd timer |
+| Who writes summaries | your Hermes model (any provider Hermes supports) | `LLM_PROVIDER` in `.env` (Anthropic / OpenAI-compatible) |
+| Who sends to Telegram | Hermes gateway | this project's Bot API client |
+| Repeats avoided by | SQLite history + Hermes `--continuity` | SQLite history |
+| Ask follow-ups in Telegram | yes: chat with Hermes ("any news about Llama this week?") | no |
+
+### Install
+
+On the server, as the user that runs Hermes:
+
+1. Install Hermes Agent and choose a model:
+   ```bash
+   curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
+   ```
+   ```bash
+   hermes model
+   ```
+2. Connect Telegram to Hermes. You need the bot token from @BotFather and your numeric user id:
+   ```bash
+   hermes gateway setup
+   ```
+3. Install this project into Hermes. This creates the venv, installs the skill and the pre-run script, registers the MCP server, and creates the 08:00 cron job:
+   ```bash
+   git clone <this repo> ~/tech-news-scraper && cd ~/tech-news-scraper
+   ```
+   ```bash
+   deploy/hermes/install.sh --chat-id <your Telegram chat id>
+   ```
+   Options: `--schedule "0 8 * * *"`, `--timezone Asia/Phnom_Penh`, `--model <model>` (pin a model for this job), `--deliver <hermes target>`, `--no-cron`. Re-running the script replaces the job instead of adding a second one.
+4. Run the gateway as a service, so the job fires every morning:
+   ```bash
+   hermes gateway install
+   ```
+5. Test it now instead of waiting for 08:00:
+   ```bash
+   hermes cron list
+   ```
+   ```bash
+   hermes cron run <job id>
+   ```
+
+In Hermes mode `.env` needs no Telegram or LLM keys. Only `GITHUB_TOKEN` (optional, raises GitHub API limits) and the processing options apply. Do not also enable the standalone service or timer for the same chat, or you will get two briefings.
+
+### What the pieces do
+
+- **`hermes/scripts/ai_tech_news_collect.py`** (installed to `~/.hermes/scripts/`) runs `main.py hermes-collect`. It prints up to `CANDIDATE_POOL` pre-ranked candidates, plus the titles delivered in the last 7 days. Snippets are short and sanitised, because Hermes scans cron prompts for prompt injection. Full article text reaches the model only through the MCP tool.
+- **`hermes/skills/ai-tech-news-briefing/SKILL.md`** (installed to `~/.hermes/skills/`) describes the selection criteria, the briefing format (date, overview, top 3, stories grouped by category with What happened / Why it matters / Technical highlights / Practical use / Source), the quiet-day note and the pitfalls. It doubles as the `/ai-tech-news-briefing` slash command for interactive use.
+- **MCP server `technews`** (`main.py mcp`, stdio) provides these tools:
+
+  | Tool | Purpose |
+  |---|---|
+  | `get_article(article_id, max_chars)` | full text of a candidate (robots.txt respected) |
+  | `record_briefing(article_ids, batch_id)` | marks stories delivered, so they are never offered again; retires the batch's other candidates |
+  | `search_news(query, days, limit)` | search titles and summaries |
+  | `latest_briefing()` | stories in the last briefing |
+  | `todays_candidates()` | everything offered in the latest batch |
+  | `source_health()` | per-source last success and failures |
+
+- If Hermes fails before calling `record_briefing`, the batch's candidates stay eligible and are offered again at the next run, so nothing is lost.
+
+## Standalone mode
+
+The project still runs on its own, with its own LLM client and Telegram bot, as described below.
 
 ## Quick start (local)
 
@@ -100,6 +182,8 @@ Updating: `git pull && sudo ./deploy/install.sh <mode>` keeps your `.env`, datab
 | `test-telegram` / `test-llm` | Connectivity checks |
 | `status` | Recent runs, deliveries and failing sources |
 | `search <text>` | Search stored article titles |
+| `hermes-collect` | Hermes mode: collect and print today's candidates (the cron pre-run script calls this) |
+| `mcp` | Hermes mode: run the `technews` MCP server on stdio |
 
 ## Configuration
 
@@ -154,7 +238,12 @@ news_agent/
   scheduler.py             APScheduler daemon, catch-up and retry jobs
   database.py              SQLAlchemy models + repository (SQLite)
   pipeline.py              orchestration, delivery tracking, run lock
-deploy/                    systemd units + install script
+  hermes_bridge.py         Hermes mode: candidate batches, delivery recording, tool backends
+  mcp_server.py            Hermes mode: MCP server (stdio)
+hermes/skills/             Hermes skill: ai-tech-news-briefing
+hermes/scripts/            Hermes cron pre-run script template
+deploy/hermes/install.sh   installs skill, script, MCP server and cron job into Hermes
+deploy/                    systemd units + install script (standalone mode)
 tests/                     pytest suite (offline; mocked HTTP, Telegram and LLM)
 ```
 

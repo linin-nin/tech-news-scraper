@@ -10,6 +10,10 @@ Commands:
   test-llm       make a tiny LLM call to verify credentials/model
   status         show recent runs, deliveries and source health
   search         search stored article titles
+
+Hermes Agent mode (see hermes/README.md):
+  hermes-collect collect + pre-rank candidates and print them for a Hermes cron job's pre-run script
+  mcp            serve the news database to Hermes as an MCP server (stdio)
 """
 
 from __future__ import annotations
@@ -113,6 +117,22 @@ def cmd_search(agent: NewsAgent, args) -> int:
     return 0
 
 
+def cmd_hermes_collect(agent: NewsAgent) -> int:
+    from news_agent.hermes_bridge import HermesBridge
+
+    # stdout is injected into the Hermes prompt verbatim; logs go to stderr and the log file.
+    print(HermesBridge(agent).collect())
+    return 0
+
+
+def cmd_mcp(agent: NewsAgent) -> int:
+    from news_agent.hermes_bridge import HermesBridge
+    from news_agent.mcp_server import serve
+
+    serve(HermesBridge(agent))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="AI Tech News Research Agent")
     p.add_argument("--env-file", help="path to .env (default: project .env)")
@@ -135,6 +155,8 @@ def build_parser() -> argparse.ArgumentParser:
     se = sub.add_parser("search", help="search stored article titles")
     se.add_argument("query")
     se.add_argument("--limit", type=int, default=20)
+    sub.add_parser("hermes-collect", help="print today's candidates for a Hermes Agent cron job")
+    sub.add_parser("mcp", help="run the MCP server for Hermes Agent (stdio)")
     return p
 
 
@@ -142,7 +164,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     settings = Settings.load(args.env_file)
     setup_logging(settings.log_dir, settings.log_level)
-    use_llm = not getattr(args, "no_llm", False)
+    # In Hermes mode the Hermes model does the reasoning; this process needs no LLM of its own.
+    use_llm = not getattr(args, "no_llm", False) and args.command not in {"hermes-collect", "mcp"}
     agent = NewsAgent.from_settings(settings, use_llm=use_llm)
     try:
         if args.command == "run":
@@ -162,6 +185,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_status(agent)
         if args.command == "search":
             return cmd_search(agent, args)
+        if args.command == "hermes-collect":
+            return cmd_hermes_collect(agent)
+        if args.command == "mcp":
+            return cmd_mcp(agent)
     finally:
         agent.close()
     return 2
