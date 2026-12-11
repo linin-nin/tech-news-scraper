@@ -129,7 +129,7 @@ Done. Remaining steps (once):
   2. Telegram gateway:  hermes gateway setup    (bot token from @BotFather, allowed user ids)
   3. Run the gateway as a service, so cron fires every day:
                         hermes gateway install
-  4. Try it now:        hermes cron list        then   hermes cron run <job id>
+  4. Try it now:        hermes cron run $JOB_NAME     (the job name works in place of its ID)
 
 Do not also run the standalone service (deploy/news-agent.service or .timer) for the same chat,
 or you will get two briefings a day.

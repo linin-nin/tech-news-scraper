@@ -91,7 +91,7 @@ On the server, as the user that runs Hermes:
    hermes cron list
    ```
    ```bash
-   hermes cron run <job id>
+   hermes cron run ai-tech-news
    ```
 
 In Hermes mode `.env` needs no Telegram or LLM keys. Only `GITHUB_TOKEN` (optional, raises GitHub API limits) and the processing options apply. Do not also enable the standalone service or timer for the same chat, or you will get two briefings.
