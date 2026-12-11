@@ -1,0 +1,167 @@
+# News sources for the AI Tech News Research Agent.
+#
+# Common fields:
+#   name            unique display name
+#   type            rss | hackernews | github_search | github_trending | huggingface_papers | html_links
+#   url             feed / page / API URL (not needed for github_search, hackernews, huggingface_papers)
+#   weight          source authority, 0.5 (aggregator/noisy) .. 2.0 (official primary source)
+#   category_hint   default category if keyword detection is inconclusive
+#   require_keywords  true for general-tech sources: items must match AI/dev keywords to be kept
+#   max_items       cap the number of items taken from this source per run
+#   enabled         set false to disable without deleting
+#
+# Run `python main.py sources --check` to verify every source from your server.
+
+sources:
+  # ---------------------------------------------------------------- Official AI labs
+  - name: OpenAI News
+    type: rss
+    url: https://openai.com/news/rss.xml
+    weight: 2.0
+    category_hint: AI & LLMs
+
+  - name: Google DeepMind
+    type: rss
+    url: https://deepmind.google/blog/rss.xml
+    weight: 2.0
+    category_hint: AI & LLMs
+
+  - name: Google AI Blog
+    type: rss
+    url: https://blog.google/technology/ai/rss/
+    weight: 1.6
+    category_hint: AI & LLMs
+
+  - name: Anthropic News
+    type: html_links          # no official RSS feed; collect new article links from the news page
+    url: https://www.anthropic.com/news
+    link_pattern: '^/news/[a-z0-9-]+$'
+    weight: 2.0
+    category_hint: AI & LLMs
+
+  - name: Meta AI Blog
+    type: html_links
+    url: https://ai.meta.com/blog/
+    link_pattern: '^(https://ai\.meta\.com)?/blog/[a-z0-9-]+/?$'
+    weight: 1.8
+    category_hint: AI & LLMs
+
+  - name: Microsoft AI Blog
+    type: rss
+    url: https://blogs.microsoft.com/ai/feed/
+    weight: 1.5
+    category_hint: AI Industry
+
+  - name: Microsoft Research
+    type: rss
+    url: https://www.microsoft.com/en-us/research/feed/
+    weight: 1.3
+    category_hint: AI & LLMs
+    max_items: 20
+
+  - name: Hugging Face Blog
+    type: rss
+    url: https://huggingface.co/blog/feed.xml
+    weight: 1.6
+    category_hint: AI Development
+
+  # ---------------------------------------------------------------- Infrastructure
+  - name: NVIDIA Developer Blog
+    type: rss
+    url: https://developer.nvidia.com/blog/feed
+    weight: 1.7
+    category_hint: AI Infrastructure
+
+  - name: NVIDIA Blog
+    type: rss
+    url: https://blogs.nvidia.com/feed/
+    weight: 1.3
+    category_hint: AI Infrastructure
+
+  - name: PyTorch Blog
+    type: rss
+    url: https://pytorch.org/feed.xml
+    weight: 1.4
+    category_hint: AI Development
+
+  - name: AWS Machine Learning Blog
+    type: rss
+    url: https://aws.amazon.com/blogs/machine-learning/feed/
+    weight: 1.0
+    category_hint: AI Development
+    max_items: 15
+
+  # ---------------------------------------------------------------- Research
+  - name: Hugging Face Daily Papers
+    type: huggingface_papers
+    weight: 1.3
+    category_hint: AI & LLMs
+    min_upvotes: 15
+    max_items: 15
+
+  - name: arXiv (cs.AI / cs.CL / cs.CV / cs.LG)
+    type: rss                 # the arXiv API returns Atom, which the RSS collector parses
+    url: https://export.arxiv.org/api/query?search_query=cat:cs.AI+OR+cat:cs.CL+OR+cat:cs.CV+OR+cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=60
+    weight: 0.6               # high volume; only standout papers should surface
+    category_hint: AI & LLMs
+    max_items: 60
+
+  # ---------------------------------------------------------------- Tech news
+  - name: TechCrunch AI
+    type: rss
+    url: https://techcrunch.com/category/artificial-intelligence/feed/
+    weight: 1.2
+    category_hint: AI Industry
+
+  - name: The Verge AI
+    type: rss
+    url: https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
+    weight: 1.1
+    category_hint: AI Industry
+
+  - name: Ars Technica AI
+    type: rss
+    url: https://arstechnica.com/ai/feed/
+    weight: 1.2
+    category_hint: AI Industry
+
+  - name: Ars Technica Tech
+    type: rss
+    url: https://feeds.arstechnica.com/arstechnica/technology-lab
+    weight: 1.0
+    category_hint: Technology
+    require_keywords: true
+
+  - name: Simon Willison
+    type: rss
+    url: https://simonwillison.net/atom/everything/
+    weight: 1.2
+    category_hint: AI Development
+    max_items: 20
+
+  # ---------------------------------------------------------------- Community
+  - name: Hacker News
+    type: hackernews
+    weight: 1.0
+    category_hint: Technology
+    require_keywords: true
+    min_points: 80
+    max_items: 100
+
+  # ---------------------------------------------------------------- Open source
+  - name: GitHub Trending (Python)
+    type: github_trending
+    url: https://github.com/trending/python?since=daily
+    weight: 1.0
+    category_hint: Open Source
+    require_keywords: true
+    max_items: 25
+
+  - name: GitHub New AI Repositories
+    type: github_search       # official GitHub REST API; set GITHUB_TOKEN for higher rate limits
+    weight: 1.0
+    category_hint: Open Source
+    topics: [llm, ai-agents, mcp, computer-vision, yolo, generative-ai]
+    created_within_days: 7
+    min_stars: 150
+    max_items: 20

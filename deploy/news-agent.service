@@ -1,0 +1,23 @@
+# Option A: long-running daemon (APScheduler sends at 08:00 Asia/Singapore,
+# retries failed deliveries every 30 min, catches up a missed run after a reboot).
+[Unit]
+Description=AI Tech News Research Agent (daemon)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=newsagent
+Group=newsagent
+WorkingDirectory=/opt/news-agent
+ExecStart=/opt/news-agent/.venv/bin/python main.py schedule
+Restart=always
+RestartSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/news-agent/data /opt/news-agent/logs
+
+[Install]
+WantedBy=multi-user.target

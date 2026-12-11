@@ -1,0 +1,18 @@
+# Option B (part 1): one-shot run, triggered by news-agent.timer.
+[Unit]
+Description=AI Tech News Research Agent (single run)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=newsagent
+Group=newsagent
+WorkingDirectory=/opt/news-agent
+ExecStart=/opt/news-agent/.venv/bin/python main.py run
+TimeoutStartSec=30min
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/news-agent/data /opt/news-agent/logs
