@@ -1,12 +1,12 @@
-# Option B (part 2): fire daily at 08:00 Singapore time. Persistent=true runs a missed
+# Option B (part 2): fire daily at 08:00 Phnom Penh time. Persistent=true runs a missed
 # briefing at boot; the 08:30-17:30 retries resend only if delivery has not succeeded
 # (the agent skips when today's briefing was already delivered).
 [Unit]
-Description=Daily AI Tech News briefing (08:00 Asia/Singapore)
+Description=Daily AI Tech News briefing (08:00 Asia/Phnom_Penh)
 
 [Timer]
-OnCalendar=*-*-* 08:00:00 Asia/Singapore
-OnCalendar=*-*-* 08..17:30:00 Asia/Singapore
+OnCalendar=*-*-* 08:00:00 Asia/Phnom_Penh
+OnCalendar=*-*-* 08..17:30:00 Asia/Phnom_Penh
 Persistent=true
 RandomizedDelaySec=60
 

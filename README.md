@@ -1,6 +1,6 @@
 # AI Tech News Research Agent
 
-An autonomous agent that every morning (08:00 Singapore time) collects AI and technology news from about 20 sources, filters, de-duplicates and ranks it, writes LLM summaries, and sends a concise briefing (5–10 stories) to Telegram.
+An autonomous agent that every morning (08:00 Phnom Penh time) collects AI and technology news from about 20 sources, filters, de-duplicates and ranks it, writes LLM summaries, and sends a concise briefing (5–10 stories) to Telegram.
 
 ```
 sources ──► collect ──► filter ──► deduplicate ──► rank (heuristic → LLM) ──► fetch article text ──► summarize (LLM) ──► Telegram
@@ -76,7 +76,7 @@ sudo systemctl restart news-agent    # daemon mode only
 | Mode | How it runs | Missed run / retries |
 |---|---|---|
 | **daemon** (`news-agent.service`) | `main.py schedule`: APScheduler cron at `SCHEDULE_HOUR:SCHEDULE_MINUTE` in `TIMEZONE`. `Restart=always` | On start, a briefing missed within `CATCH_UP_HOURS` is sent. Every 30 min it retries failed deliveries, and re-runs a failed day within the catch-up window |
-| **timer** (`news-agent.timer` + `news-agent-run.service`) | systemd runs `main.py run` at 08:00 Asia/Singapore | `Persistent=true` runs a missed timer at boot. Half-hourly retries until 17:30 do nothing once the day is delivered |
+| **timer** (`news-agent.timer` + `news-agent-run.service`) | systemd runs `main.py run` at 08:00 Asia/Phnom_Penh | `Persistent=true` runs a missed timer at boot. Half-hourly retries until 17:30 do nothing once the day is delivered |
 
 Useful commands:
 
@@ -107,7 +107,7 @@ All settings are environment variables; see `.env.example`. The main ones:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `SCHEDULE_HOUR` / `SCHEDULE_MINUTE` / `TIMEZONE` | `8` / `0` / `Asia/Singapore` | Briefing time |
+| `SCHEDULE_HOUR` / `SCHEDULE_MINUTE` / `TIMEZONE` | `8` / `0` / `Asia/Phnom_Penh` | Briefing time |
 | `LOOKBACK_HOURS` | `30` | Ignore items older than this |
 | `MAX_STORIES` | `10` | Upper bound per briefing |
 | `MIN_PRIORITY_SCORE` | `55` | Quality bar (0–100). Raise it for fewer, stronger stories |
@@ -175,7 +175,7 @@ The suite runs offline and covers:
   - first run, same-day re-run (no re-send) and next day (only new items)
   - Telegram outage then resume, and resuming a partly sent briefing
   - quiet day, dry run, `--force`, an overlapping run, and every source down
-- the 08:00 Singapore schedule and the catch-up rules
+- the 08:00 Phnom Penh schedule and the catch-up rules
 
 ## Extending
 

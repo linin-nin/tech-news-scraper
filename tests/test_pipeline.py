@@ -118,7 +118,7 @@ def test_full_run_delivers_once_and_skips_duplicates(settings, router, world):
     assert world.sent, "no Telegram message sent"
     text = world.sent_text
 
-    assert "Friday, 11 December 2026" in text  # date in Singapore time
+    assert "Friday, 11 December 2026" in text  # date in Phnom Penh time
     assert "Top 3 worth reading" in text and "Big day for AI." in text
     assert text.count("Introducing GPT-6") + text.count("OpenAI unveils GPT-6") >= 1
     assert "[AI Agents] Introducing GPT-6" in text or "Introducing GPT-6" in text
@@ -236,11 +236,11 @@ def test_all_sources_down_fails_run(settings, router):
 
 
 # ----------------------------------------------------------------- scheduling
-def test_daily_trigger_fires_at_8am_singapore(settings):
+def test_daily_trigger_fires_at_8am_phnom_penh(settings):
     trig = daily_trigger(settings)
-    fire = trig.get_next_fire_time(None, NOW)  # NOW = 08:30 SGT, so next is tomorrow
-    assert fire.isoformat() == "2026-12-12T08:00:00+08:00"
-    assert fire.astimezone(NOW.tzinfo).isoformat() == "2026-12-12T00:00:00+00:00"
+    fire = trig.get_next_fire_time(None, NOW)  # NOW = 08:30 Phnom Penh, so next is tomorrow
+    assert fire.isoformat() == "2026-12-12T08:00:00+07:00"
+    assert fire.astimezone(NOW.tzinfo).isoformat() == "2026-12-12T01:00:00+00:00"
 
 
 def test_catch_up_logic(settings, router, world):

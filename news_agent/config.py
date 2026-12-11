@@ -67,7 +67,7 @@ class Settings:
     log_level: str = "INFO"
 
     # --- Schedule ---------------------------------------------------------
-    timezone: str = "Asia/Singapore"
+    timezone: str = "Asia/Phnom_Penh"
     schedule_hour: int = 8
     schedule_minute: int = 0
     catch_up_hours: int = 4  # run a missed briefing on startup if within N hours
@@ -116,7 +116,7 @@ class Settings:
             data_dir=data_dir,
             log_dir=_resolve_path(_env("LOG_DIR", "logs")),
             log_level=(_env("LOG_LEVEL", "INFO") or "INFO").upper(),
-            timezone=_env("TIMEZONE", "Asia/Singapore"),
+            timezone=_env("TIMEZONE", "Asia/Phnom_Penh"),
             schedule_hour=_env_int("SCHEDULE_HOUR", 8),
             schedule_minute=_env_int("SCHEDULE_MINUTE", 0),
             catch_up_hours=_env_int("CATCH_UP_HOURS", 4),

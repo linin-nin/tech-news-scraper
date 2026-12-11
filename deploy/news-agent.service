@@ -1,4 +1,4 @@
-# Option A: long-running daemon (APScheduler sends at 08:00 Asia/Singapore,
+# Option A: long-running daemon (APScheduler sends at 08:00 Asia/Phnom_Penh,
 # retries failed deliveries every 30 min, catches up a missed run after a reboot).
 [Unit]
 Description=AI Tech News Research Agent (daemon)

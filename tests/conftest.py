@@ -11,7 +11,7 @@ import pytest
 
 from news_agent.config import Settings
 
-NOW = datetime(2026, 12, 11, 0, 30, tzinfo=timezone.utc)  # 08:30 in Singapore
+NOW = datetime(2026, 12, 11, 1, 30, tzinfo=timezone.utc)  # 08:30 in Phnom Penh (UTC+7)
 
 
 def rfc822(dt: datetime) -> str:
